@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Setup Assistant</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 860px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      box-shadow: 0 4px 32px rgba(0,0,0,0.12);
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #1a73e8, #0d47a1);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    header .title { font-size: 18px; font-weight: 600; }
+    header .subtitle { font-size: 13px; opacity: 0.8; margin-top: 2px; }
+
+    .step-badge {
+      background: rgba(255,255,255,0.2);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .header-right { display: flex; align-items: center; gap: 12px; }
+
+    .reset-btn {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .reset-btn:hover { background: rgba(255,255,255,0.25); }
+
+    /* Chat area */
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    .message {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      max-width: 85%;
+    }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.bot  { align-self: flex-start; }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .bot  .avatar { background: #e8f0fe; }
+    .user .avatar { background: #1a73e8; color: #fff; font-size: 13px; font-weight: 600; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .bot .bubble {
+      background: #f1f3f4;
+      color: #202124;
+      border-bottom-left-radius: 4px;
+    }
+    .user .bubble {
+      background: #1a73e8;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    /* Markdown inside bot bubble */
+    .bubble pre {
+      background: #282c34;
+      color: #abb2bf;
+      border-radius: 8px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-size: 13px;
+      margin: 8px 0;
+      font-family: "Fira Code", "Cascadia Code", Consolas, monospace;
+    }
+    .bubble code {
+      font-family: "Fira Code", Consolas, monospace;
+      font-size: 13px;
+    }
+    .bubble p { margin-bottom: 6px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble ul, .bubble ol { padding-left: 18px; margin: 6px 0; }
+    .bubble strong { font-weight: 600; }
+
+    /* Typing indicator */
+    .typing {
+      display: flex; align-items: flex-start; gap: 10px;
+      align-self: flex-start;
+    }
+    .typing .dots {
+      background: #f1f3f4;
+      border-radius: 18px;
+      padding: 14px 18px;
+      border-bottom-left-radius: 4px;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .typing .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #9aa0a6;
+      animation: bounce 1.2s infinite;
+    }
+    .typing .dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+
+    /* Action card (for git results) */
+    .action-card {
+      background: #e8f5e9;
+      border: 1px solid #a5d6a7;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #2e7d32;
+      margin-top: 4px;
+    }
+    .action-card.error {
+      background: #fce4ec;
+      border-color: #f48fb1;
+      color: #c62828;
+    }
+    .action-card h4 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .action-card ul { padding-left: 16px; }
+    .action-card li { margin-bottom: 3px; }
+
+    /* Input area */
+    .input-area {
+      padding: 16px 24px;
+      border-top: 1px solid #e8eaed;
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+      background: #fff;
+    }
+
+    #messageInput {
+      flex: 1;
+      border: 1.5px solid #dadce0;
+      border-radius: 24px;
+      padding: 10px 18px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      resize: none;
+      font-family: inherit;
+      line-height: 1.5;
+    }
+    #messageInput:focus { border-color: #1a73e8; }
+
+    #sendBtn {
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 44px; height: 44px;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    #sendBtn:hover { background: #1557b0; }
+    #sendBtn:disabled { background: #dadce0; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div>
+      <div class="title">🤖 Client Setup Assistant</div>
+      <div class="subtitle">Guided setup in 6 steps</div>
+    </div>
+    <div class="header-right">
+      <div class="step-badge" id="stepBadge">Getting started…</div>
+      <button class="reset-btn" onclick="resetChat()">↺ Restart</button>
+    </div>
+  </header>
+
+  <div class="chat-area" id="chatArea"></div>
+
+  <div class="input-area">
+    <textarea id="messageInput" rows="1" placeholder="Type your answer here…"></textarea>
+    <button id="sendBtn" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<script>
+  let sessionId = null;
+  let foundRepos = {};
+  let isWaiting = false;
+
+  async function init() {
+    const res = await fetch("/session");
+    const data = await res.json();
+    sessionId = data.session_id;
+    await sendToAgent("Hello! I am ready to set up a new client. Please start guiding me.");
+  }
+
+  function appendMessage(role, html, isHTML = false) {
+    const area = document.getElementById("chatArea");
+    const div = document.createElement("div");
+    div.className = `message ${role}`;
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = role === "bot" ? "🤖" : "You";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    if (isHTML) {
+      bubble.innerHTML = html;
+    } else {
+      bubble.textContent = html;
+    }
+
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    area.appendChild(div);
+    area.scrollTop = area.scrollHeight;
+    return bubble;
+  }
+
+  function showTyping() {
+    const area = document.getElementById("chatArea");
+    const div = document.createElement("div");
+    div.className = "typing";
+    div.id = "typing";
+    div.innerHTML = `
+      <div class="avatar">🤖</div>
+      <div class="dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>`;
+    area.appendChild(div);
+    area.scrollTop = area.scrollHeight;
+  }
+
+  function removeTyping() {
+    const t = document.getElementById("typing");
+    if (t) t.remove();
+  }
+
+  function updateStepBadge(text) {
+    const match = text.match(/Step\s+(\d+)\s+of\s+6/i);
+    if (match) {
+      document.getElementById("stepBadge").textContent = `Step ${match[1]} of 6`;
+    }
+  }
+
+  function appendActionCard(title, items, isError = false) {
+    const area = document.getElementById("chatArea");
+    const div = document.createElement("div");
+    div.className = `message bot`;
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = "🤖";
+
+    const card = document.createElement("div");
+    card.className = `action-card ${isError ? "error" : ""}`;
+    card.innerHTML = `<h4>${title}</h4><ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
+
+    div.appendChild(avatar);
+    div.appendChild(card);
+    area.appendChild(div);
+    area.scrollTop = area.scrollHeight;
+  }
+
+  async function handleActions(responseText) {
+    // DB Activate
+    const dbMatch = responseText.match(/\[ACTION:DB_ACTIVATE:(\{.*?\})\]/s);
+    if (dbMatch) {
+      try {
+        const params = JSON.parse(dbMatch[1]);
+        showTyping();
+        const res = await fetch("/db/activate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(params)
+        });
+        const data = await res.json();
+        removeTyping();
+        appendActionCard(
+          "🗄️ Database Activation",
+          [data.success ? `✅ ${data.message}` : `❌ ${data.message}`],
+          !data.success
+        );
+        await sendToAgent(`[SYSTEM] DB activation result: ${JSON.stringify(data)}`);
+        return true;
+      } catch (e) { console.error("DB parse error", e); }
+    }
+
+    // SSH Connect
+    const sshConnectMatch = responseText.match(/\[ACTION:SSH_CONNECT:(\{.*?\})\]/s);
+    if (sshConnectMatch) {
+      try {
+        const params = JSON.parse(sshConnectMatch[1]);
+        showTyping();
+        const res = await fetch("/ssh/connect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, pem_file: params.pem_file, ip: params.ip })
+        });
+        const data = await res.json();
+        removeTyping();
+        appendActionCard(
+          `🔌 SSH Connection (${params.server || "server"}) → ${params.ip}`,
+          [data.success ? `✅ ${data.message}` : `❌ ${data.message}`],
+          !data.success
+        );
+        await sendToAgent(`[SYSTEM] SSH connect result: ${JSON.stringify(data)}`);
+        return true;
+      } catch (e) { console.error("SSH connect parse error", e); }
+    }
+
+    // SSH Run command
+    const sshRunMatch = responseText.match(/\[ACTION:SSH_RUN:(\{.*?\})\]/s);
+    if (sshRunMatch) {
+      try {
+        const params = JSON.parse(sshRunMatch[1]);
+        showTyping();
+        const res = await fetch("/ssh/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, command: params.command })
+        });
+        const data = await res.json();
+        removeTyping();
+        const lines = [];
+        if (data.output) lines.push(`<pre>${escapeHtml(data.output)}</pre>`);
+        if (data.error)  lines.push(`<span style="color:#c62828">stderr: ${escapeHtml(data.error)}</span>`);
+        if (!data.success && data.message) lines.push(`❌ ${data.message}`);
+        appendActionCard(
+          `💻 $ ${params.command}`,
+          lines.length ? lines : ["(no output)"],
+          !data.success
+        );
+        await sendToAgent(`[SYSTEM] Command "${params.command}" result: exit_code=${data.exit_code}, output="${data.output}", error="${data.error}"`);
+        return true;
+      } catch (e) { console.error("SSH run parse error", e); }
+    }
+
+    // LEARN — save a new error pattern for future sessions
+    const learnMatch = responseText.match(/\[ACTION:LEARN:(\{.*?\})\]/s);
+    if (learnMatch) {
+      try {
+        const params = JSON.parse(learnMatch[1]);
+        const res = await fetch("/learn", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(params)
+        });
+        const data = await res.json();
+        appendActionCard(
+          "🧠 Pattern Learned",
+          [`✅ Saved for future sessions: <em>${params.error}</em>`],
+          false
+        );
+        // No need to inject result back — learning is silent
+        return true;
+      } catch (e) { console.error("LEARN parse error", e); }
+    }
+
+    // GIT_PUSH_ALL — push all found repos locally (NOT via SSH)
+    const gitPushMatch = responseText.match(/\[ACTION:GIT_PUSH_ALL:(\{.*?\})\]/s);
+    if (gitPushMatch) {
+      try {
+        const params = JSON.parse(gitPushMatch[1]);
+        const branch = params.branch;
+        showTyping();
+        const results = [];
+        for (const [repoName, repoPath] of Object.entries(foundRepos)) {
+          const res = await fetch("/git/push-branch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ repo_path: repoPath, branch })
+          });
+          const data = await res.json();
+          results.push(data.success
+            ? `✅ ${repoName} → pushed <code>${branch}</code>`
+            : `❌ ${repoName} → ${data.message}`);
+        }
+        if (!results.length) results.push("⚠️ No repos found to push.");
+        removeTyping();
+        const ok = results.filter(r => r.startsWith("✅")).length;
+        appendActionCard("🚀 Git Push Results", results, ok === 0);
+        await sendToAgent(`[SYSTEM] Git push done. ${ok}/${results.length} repos pushed branch '${branch}' to origin successfully.`);
+        return true;
+      } catch (e) { console.error("GIT_PUSH_ALL parse error", e); }
+    }
+
+    // FIND_REPOS
+    if (responseText.includes("[ACTION:FIND_REPOS]")) {
+      showTyping();
+      const res = await fetch("/git/find-repos");
+      const data = await res.json();
+      removeTyping();
+      foundRepos = data.found || {};
+      const foundList = Object.entries(data.found).map(([name, path]) => `✅ ${name} → <code>${path}</code>`);
+      const notFoundList = (data.not_found || []).map(n => `❌ ${n} — not found (needs to be cloned)`);
+      appendActionCard("📁 Repository Search Results", [...foundList, ...notFoundList], notFoundList.length > 0 && foundList.length === 0);
+      const summary = `Found ${foundList.length} repo(s), ${notFoundList.length} not found. Not found: ${(data.not_found || []).join(", ") || "none"}`;
+      await sendToAgent(`[SYSTEM] Repo search done. ${summary}. Found repos: ${JSON.stringify(data.found)}`);
+      return true;
+    }
+
+    // CREATE_BRANCHES
+    const branchMatch = responseText.match(/\[ACTION:CREATE_BRANCHES:([^:]+):([^\]]+)\]/);
+    if (branchMatch) {
+      const newBranch = branchMatch[1];
+      const sourceBranch = branchMatch[2];
+      showTyping();
+      const results = [];
+      for (const [repoName, repoPath] of Object.entries(foundRepos)) {
+        const res = await fetch("/git/create-branch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ repo_path: repoPath, source_branch: sourceBranch, new_branch: newBranch })
+        });
+        const data = await res.json();
+        results.push(data.success ? `✅ ${repoName} → <code>${newBranch}</code>` : `❌ ${repoName} → ${data.message}`);
+      }
+      if (!results.length) results.push("⚠️ No repos found. Clone repos first.");
+      removeTyping();
+      appendActionCard("🌿 Branch Creation Results", results);
+      const ok = results.filter(r => r.startsWith("✅")).length;
+      await sendToAgent(`[SYSTEM] Branch creation done. ${ok}/${results.length} branches created as '${newBranch}' from '${sourceBranch}'.`);
+      return true;
+    }
+
+    return false;
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  async function sendToAgent(message) {
+    if (isWaiting) return;
+    isWaiting = true;
+    document.getElementById("sendBtn").disabled = true;
+
+    showTyping();
+
+    const res = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, message })
+    });
+    const data = await res.json();
+    removeTyping();
+    isWaiting = false;
+    document.getElementById("sendBtn").disabled = false;
+
+    const responseText = data.response || "Sorry, I couldn't process that.";
+    updateStepBadge(responseText);
+
+    // Strip action tags from displayed text
+    const displayText = responseText
+      .replace(/\[ACTION:FIND_REPOS\]/g, "")
+      .replace(/\[ACTION:CREATE_BRANCHES:[^\]]+\]/g, "")
+      .replace(/\[ACTION:DB_ACTIVATE:\{[^}]+\}\]/gs, "")
+      .replace(/\[ACTION:SSH_CONNECT:\{[^}]+\}\]/gs, "")
+      .replace(/\[ACTION:SSH_RUN:\{[^}]+\}\]/gs, "")
+      .replace(/\[ACTION:GIT_PUSH_ALL:\{[^}]+\}\]/gs, "")
+      .replace(/\[ACTION:LEARN:\{.*?\}\]/gs, "")
+      .trim();
+
+    if (displayText) {
+      appendMessage("bot", marked.parse(displayText), true);
+    }
+
+    // Handle any actions
+    await handleActions(responseText);
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById("messageInput");
+    const text = input.value.trim();
+    if (!text || isWaiting) return;
+
+    input.value = "";
+    input.style.height = "auto";
+    appendMessage("user", text);
+    await sendToAgent(text);
+  }
+
+  async function resetChat() {
+    if (!confirm("Restart the setup from the beginning?")) return;
+    await fetch("/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, message: "" })
+    });
+    document.getElementById("chatArea").innerHTML = "";
+    document.getElementById("stepBadge").textContent = "Getting started…";
+    foundRepos = {};
+    await init();
+  }
+
+  // Auto-resize textarea
+  document.addEventListener("DOMContentLoaded", () => {
+    const input = document.getElementById("messageInput");
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+  });
+
+  init();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+[
+  {
+    "id": 1,
+    "error": "sudo git fetch fails on remote server with 'could not read Username for https://bitbucket.org: No such device or address' — no interactive terminal via SSH",
+    "context": "Step 5 or 6 — SSH into backend/UI server via Paramiko SSH_RUN. Running git fetch inside a repo folder. There is no TTY so git cannot prompt for credentials interactively.",
+    "solution": "Use this exact 4-command sequence (one SSH_RUN at a time): (1) git remote get-url origin — to get the current URL. (2) Parse the URL to extract the bitbucket path (everything after bitbucket.org/). (3) git remote set-url origin https://USERNAME:APP_PASSWORD@bitbucket.org/PATH — embed credentials in URL. (4) sudo git fetch --all — now fetches without credential prompt. (5) git remote set-url origin https://bitbucket.org/PATH — restore original URL without credentials. NEVER use: git -c credential.helper='' fetch https://... --all — this is invalid syntax (fetch --all does not take a repository argument).",
+    "learned_at": "2026-05-23"
+  }
+]
