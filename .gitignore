@@ -14,3 +14,6 @@ run-mkdocs.sh
 
 # Virtual environments
 .venv
+
+# Environment secrets — never commit
+.env
